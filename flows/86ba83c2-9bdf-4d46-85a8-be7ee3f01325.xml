@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<Flow>
+    <Play src="sound:hello"/>
+    <Gather numDigits="1" timeout="10000">
+        <Play src="sound:press-1"/>
+    </Gather>
+    <If digit="1">
+        <Play src="sound:thank-you"/>
+    </If>
+    <Play src="sound:goodbye"/>
+</Flow>
