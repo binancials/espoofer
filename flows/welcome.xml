@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<Flow>
+    <Play src="sound:beep"/>
+    <Gather numDigits="1" timeout="5000">
+        <Play src="sound:tt-weasels"/>
+    </Gather>
+    <If digit="1">
+        <Play src="sound:goodbye"/>
+    </If>
+</Flow>
