@@ -226,7 +226,7 @@ async def handle_new_channel(session, stasis_event):
     
     # Try multiple approaches to get variables
     attempts = 0
-    max_attempts = 3
+    max_attempts = 5
     
     while not variables and attempts < max_attempts:
         attempts += 1
@@ -240,30 +240,45 @@ async def handle_new_channel(session, stasis_event):
                 if variables:
                     log.info(f"[{channel_id}] Fetched variables from channel API: {variables}")
                     break
+                else:
+                    log.debug(f"[{channel_id}] Channel info: {channel_info}")
             else:
                 log.warning(f"[{channel_id}] Channel API returned non-dict: {channel_info}")
         except Exception as e:
             log.error(f"[{channel_id}] Failed to fetch channel info: {e}")
         
-        # Method 2: Try individual variable requests
+        # Method 2: Try individual variable requests (more reliable)
         temp_vars = {}
         for var_name in ["flow_url", "CUSTOM_VAR_NAME", "ANOTHER_VAR"]:
             try:
                 var_info = await rest_get(session, f"/channels/{channel_id}/variable", params={"variable": var_name})
-                if isinstance(var_info, dict) and "value" in var_info:
-                    temp_vars[var_name] = var_info["value"]
-                    log.info(f"[{channel_id}] Got variable {var_name}={var_info['value']}")
-                elif isinstance(var_info, str) and var_info.strip():
+                if isinstance(var_info, dict):
+                    if "value" in var_info:
+                        temp_vars[var_name] = var_info["value"]
+                        log.info(f"[{channel_id}] Got variable {var_name}={var_info['value']}")
+                    else:
+                        log.debug(f"[{channel_id}] Variable {var_name} response: {var_info}")
+                elif isinstance(var_info, str) and var_info.strip() and "not found" not in var_info.lower():
                     # Sometimes ARI returns just the value as a string
                     temp_vars[var_name] = var_info.strip()
                     log.info(f"[{channel_id}] Got variable {var_name}={var_info.strip()} (string response)")
             except Exception as e:
-                log.debug(f"[{channel_id}] Failed to get variable {var_name}: {e}")
+                log.debug(f"[{channel_id}] Variable {var_name} not found: {e}")
         
         if temp_vars:
             variables = temp_vars
             log.info(f"[{channel_id}] Got variables from individual requests: {variables}")
             break
+        
+        # Method 3: Try to set and then get variables (for debugging)
+        if attempts == 3:
+            log.info(f"[{channel_id}] Attempting to set a test variable to verify variable API works")
+            try:
+                await rest_post(session, f"/channels/{channel_id}/variable", params={"variable": "test_var", "value": "test_value"})
+                test_var = await rest_get(session, f"/channels/{channel_id}/variable", params={"variable": "test_var"})
+                log.info(f"[{channel_id}] Test variable result: {test_var}")
+            except Exception as e:
+                log.warning(f"[{channel_id}] Could not set/get test variable: {e}")
         
         # Wait a bit before next attempt
         if attempts < max_attempts:
